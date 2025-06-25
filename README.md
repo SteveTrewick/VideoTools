@@ -1,3 +1,3 @@
 # VideoTools
 
-A description of this package.
+Random collection of swift tools for working with video, compression, decompression, writing, etc.
