@@ -2,6 +2,8 @@
 import Foundation
 import CoreMedia
 
+// TODO: untangle the writer and the compressor
+
 public class OutputCompressor {
   
   let compressor : VideoCompressor
@@ -14,7 +16,10 @@ public class OutputCompressor {
   public init (url: URL, width: Int, height: Int) throws {
     try? FileManager.default.removeItem(at: url)
     writer     = try VideoFileWriter(outputURL: url, width: width, height: height)
-    compressor = VideoCompressor(width: Int32(width), height: Int32(height), writer: writer)
+    compressor = VideoCompressor(width: Int32(width), height: Int32(height))
+    compressor.handler = { [self] buffer in
+      writer.append ( buffer )
+    }
   }
   
   // MARK: pass thru,

@@ -2,11 +2,14 @@
 import Foundation
 import VideoToolbox
 
+//TODO: untangle this from the writer please. Those should be seperate
+// pop a callback in there
 public class VideoCompressor {
     
     private var session: VTCompressionSession!
-    var writer: VideoFileWriter!
+    //var writer: VideoFileWriter!
 
+    public var handler : ((CMSampleBuffer) -> Void)? = nil
   
     let callback: VTCompressionOutputCallback = { ref, _, status, _, buffer in
         
@@ -16,13 +19,13 @@ public class VideoCompressor {
         else { return }
         
         let compressor = Unmanaged<VideoCompressor>.fromOpaque(ref).takeUnretainedValue()
-        
-        compressor.writer.append (buffer )
+        compressor.handler?( buffer )
+        //compressor.writer.append (buffer )
     }
 
   
-    public init(width: Int32, height: Int32, writer: VideoFileWriter) {
-        self.writer = writer
+    public init(width: Int32, height: Int32) {
+        //self.writer = writer
 
         VTCompressionSessionCreate(
             allocator              : kCFAllocatorDefault,
