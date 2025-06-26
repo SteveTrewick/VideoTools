@@ -50,4 +50,49 @@ public class SampleBufferConvertor {
   public func make ( from buff: CVPixelBuffer) -> CMSampleBuffer? {
     makeSampleBuffer ( from: buff, timing: makeTimeInfo() )
   }
+  
+  
+  
+  
+  
+//  import CoreMedia
+//  import CoreVideo
+//
+  public func makeSampleBuffer(from pixelBuffer: CVPixelBuffer, presentationTime: CMTime) -> CMSampleBuffer? {
+      var formatDesc: CMVideoFormatDescription?
+      let status1 = CMVideoFormatDescriptionCreateForImageBuffer(allocator: kCFAllocatorDefault,
+                                                                 imageBuffer: pixelBuffer,
+                                                                 formatDescriptionOut: &formatDesc)
+
+      guard status1 == noErr, let formatDescription = formatDesc else {
+          print("Failed to create format description: \(status1)")
+          return nil
+      }
+
+      var timing = CMSampleTimingInfo(
+          duration: .invalid,
+          presentationTimeStamp: presentationTime,
+          decodeTimeStamp: .invalid
+      )
+
+      var sampleBuffer: CMSampleBuffer?
+      let status2 = CMSampleBufferCreateReadyWithImageBuffer(allocator: kCFAllocatorDefault,
+                                                             imageBuffer: pixelBuffer,
+                                                             formatDescription: formatDescription,
+                                                             sampleTiming: &timing,
+                                                             sampleBufferOut: &sampleBuffer)
+
+      guard status2 == noErr else {
+          print("Failed to create sample buffer: \(status2)")
+          return nil
+      }
+
+      return sampleBuffer
+  }
+
+  
 }
+
+
+
+
