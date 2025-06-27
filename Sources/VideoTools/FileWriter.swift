@@ -1,7 +1,7 @@
 import Foundation
 import AVFoundation
 
-public class VideoFileWriter {
+public class FileWriter {
     
     private var assetWriter: AVAssetWriter!
     private var videoInput : AVAssetWriterInput!

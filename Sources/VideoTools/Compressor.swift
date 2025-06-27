@@ -4,7 +4,7 @@ import VideoToolbox
 
 //TODO: untangle this from the writer please. Those should be seperate
 // pop a callback in there
-public class VideoCompressor {
+public class Compressor {
     
     private var session: VTCompressionSession!
     //var writer: VideoFileWriter!
@@ -18,9 +18,8 @@ public class VideoCompressor {
           let buffer = buffer
         else { return }
         
-        let compressor = Unmanaged<VideoCompressor>.fromOpaque(ref).takeUnretainedValue()
+        let compressor = Unmanaged<Compressor>.fromOpaque(ref).takeUnretainedValue()
         compressor.handler?( buffer )
-        //compressor.writer.append (buffer )
     }
 
   

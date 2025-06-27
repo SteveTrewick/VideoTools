@@ -4,19 +4,24 @@ import CoreMedia
 
 // TODO: untangle the writer and the compressor
 
+
+//TODO: this needs some params innit? FPS for one
+
 public class OutputCompressor {
   
-  let compressor : VideoCompressor
-  let writer     : VideoFileWriter
+  let compressor : Compressor
+  let writer     : FileWriter
   
-//  var pts = CMTime.zero
-//  let fps = CMTime(value: 1, timescale: 30)
+
   var frame : Int64 = 0
   
   public init (url: URL, width: Int, height: Int) throws {
+    
     try? FileManager.default.removeItem(at: url)
-    writer     = try VideoFileWriter(outputURL: url, width: width, height: height)
-    compressor = VideoCompressor(width: Int32(width), height: Int32(height))
+    
+    writer     = try FileWriter(outputURL: url, width: width, height: height)
+    compressor = Compressor(width: Int32(width), height: Int32(height))
+    
     compressor.handler = { [self] buffer in
       writer.append ( buffer )
     }

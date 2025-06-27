@@ -1,7 +1,8 @@
 import Foundation
 import VideoToolbox
 
-
+// TODO: check through for fatal errors and build a cb if ther are any
+//       we shoud also add a cb and property for video format change
 
 public class Decompressor {
   
@@ -45,13 +46,9 @@ public class Decompressor {
   
   func decode( _ frame: Data) {
     
-    // currently we fail with -12700,
-    // honestly not that surprising, now lets fgure out what's going on
-    
-    guard let format = self.format, let session = self.session else {
-      print("format or session missing")
-      return
-    }
+    // if neither of these is set, we do not yet have enough info to start decoding,
+    // so we we will just bail
+    guard let format = self.format, let session = self.session else { return }
     
     var blockSize  = frame.count
     var headerLen  = UInt32(frame.count - 4).byteSwapped // I like big ends and I cannot lie
@@ -110,6 +107,7 @@ public class Decompressor {
       return
     }
     
+    
     var flags = VTDecodeInfoFlags(rawValue:0)
     
     let dcstatus = VTDecompressionSessionDecodeFrame (
@@ -135,8 +133,8 @@ public class Decompressor {
       return
     }
     
-    let callback: VTDecompressionOutputCallback = { ctxt, _, status, _, imageBuffer, _, _ in
-
+    let callback: VTDecompressionOutputCallback = { ctxt, _, status, _, imageBuffer, pts, _ in
+      print(pts == .invalid)
       let mself = Unmanaged<Decompressor>.fromOpaque(ctxt!).takeUnretainedValue()
       
       if let buffer = imageBuffer {
@@ -200,6 +198,7 @@ public class Decompressor {
       return
     }
 
+    print(format)
     
     self.format = format
     
