@@ -39,7 +39,7 @@ public class Compressor {
             compressionSessionOut  : &session
         )
 
-        VTSessionSetProperty(session, key: kVTCompressionPropertyKey_RealTime, value: kCFBooleanTrue)
+        VTSessionSetProperty(session, key: kVTCompressionPropertyKey_RealTime,     value: kCFBooleanTrue)
         VTSessionSetProperty(session, key: kVTCompressionPropertyKey_ProfileLevel, value: kVTProfileLevel_H264_Main_AutoLevel)
         VTCompressionSessionPrepareToEncodeFrames(session)
     }
