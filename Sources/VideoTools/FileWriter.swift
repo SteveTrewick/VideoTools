@@ -17,7 +17,7 @@ public class FileWriter {
     public init(outputURL: URL) throws {
         assetWriter = try AVAssetWriter     (outputURL: outputURL, fileType: .mov)
         videoInput  =     AVAssetWriterInput(mediaType: .video, outputSettings: nil)
-        videoInput.expectsMediaDataInRealTime = true
+        videoInput.expectsMediaDataInRealTime = false
         assetWriter.add(videoInput)
     }
 
