@@ -1,36 +1,82 @@
 import Foundation
 import VideoToolbox
 
-// TODO: check through for fatal errors and build a cb if ther are any
-//       we shoud also add a cb and property for video format change
+
+/*
+ OK, well, this is a H264 stream decoder, never thought I'd need on of those,
+ but hey, you live, you learn.
+ 
+ When I was originally writing this I had a bunch of docs open, but I've lost the
+ links, anyhoo, this quite likely will not work on many and various streams, as we'll
+ see
+ 
+ H264 streams are made up of things called NALU, Network Abstraction Layer Units,
+ there are, like, 30 some of these and you can see we are handling precisely 4,
+ so, yeah
+ 
+ anyway the importamt ones are SPS and PPS which contain video format paramaters and
+ 1 and 5 have, lets just say various bits of the actual video, depending, the important
+ bit is that we can actually send them to a decoder. for decoding.
+ 
+ H264 is complicated and I want to stay away from as much of it as possible
+ 
+ anyhoo, we fling frames in here, it fihures out the format, creates a hardware
+ acclerated VTDecompression session and spits out frames and notifications of
+ any changes to the video format
+ 
+*/
+
 
 public class Decompressor {
   
+  /*
+    in the end, all of the other errors that can happen here are basically a)fatal
+    and b) mean the code is wrong, so we'll jusr scream into the void of the console
+    if we meet them, really should replace with logging.
+  */
   public enum Error : Swift.Error {
     case decompress(OSStatus) // more please
   }
   
-  
+  // as will become clear later, we need these params to create formats
   var sps     : [UInt8] = []
   var pps     : [UInt8] = []
-  var format  : CMFormatDescription? = nil
+  
+  // the decompression that we will use, created later, because we need the above
   var session : VTDecompressionSession? = nil
   
+  // when we call the format change handler, we don;t want to hang
+  // around because we have frames to decode dammit, and we're in a hurry.
+  let comq    = DispatchQueue(label: "VideoTools.Decompressor.comQ")
+  
+  // we will expose the current format, though it is probably better to get it from the
+  // format change callback
+  public var format : CMFormatDescription? = nil
+  
+  // callback for format changes
+  public var formatChange : ((CMFormatDescription) -> Void)? = nil
+  
+  // callback for each frame receieved, or an error frm the decompression sesh
   public var frameHandler : ((Result<CVImageBuffer, Error>) -> Void)? = nil
   
-  public init() {}
+  
+  public init() {} // sigh, just synthesize these, eh?
   
   
-  
+  /*
+    where our frames come in
+  */
   public func packet (_ data: Data ) {
     
-    
+    // read the NALU header type
     let nalu = data[data.startIndex + 4] & 0x1F
     
     switch nalu {
       
+      // pictures, decode 'em
       case 1, 5 : decode(data)
       
+      // parameters, make formats with them
       case 7 :
         sps = Array( data[(data.startIndex + 4)...] )
         createVideoFormat()
@@ -39,11 +85,16 @@ public class Decompressor {
         pps = Array( data[(data.startIndex + 4)...] )
         createVideoFormat()
       
-      default : break // ignore
+      
+      default : break // shrug
     }
   }
   
   
+  /*
+    after having extracted the data, lets try and turn into what we want,
+    moving pictures, preferably of cats or similar
+  */
   func decode( _ frame: Data) {
     
     // if neither of these is set, we do not yet have enough info to start decoding,
@@ -51,40 +102,66 @@ public class Decompressor {
     guard let format = self.format, let session = self.session else { return }
     
     var blockSize  = frame.count
+    
+    /*
+     ok, this is somewhat vexed, first, we have to swap endiannass because network
+     the first 4 bytes are the the length and, for reasons, we have to swap it.
+     not the other data, mind you, just the length.
+     then we paste the rest of the data from the packet/nalu/whatever and we're good to go
+    */
     var headerLen  = UInt32(frame.count - 4).byteSwapped // I like big ends and I cannot lie
     let headerData = Data(bytes: &headerLen, count: MemoryLayout<UInt32>.size)
-    var frame      = headerData + frame[(frame.startIndex + 4)...]
+    let frame      = headerData + frame[(frame.startIndex + 4)...]
     
+    
+    /*
+     only, now, also kind of annoyingly, we have to copy this onto the heap
+     partly because that data is possibly going out of scope, but mostly
+     because VTDecompressionSessionDecodeFrame will call free on it
+     
+     first, we create the block buffer
+    */
     var blockBuffer : CMBlockBuffer? = nil
     
-    let usmp = UnsafeMutablePointer<UInt8>.allocate(capacity: frame.count)
-    frame.copyBytes(to: usmp, count: frame.count)
-    
-    let usmrp = UnsafeMutableRawPointer(usmp)
-    
-    
-    let bbcresult = frame.withUnsafeMutableBytes { p_frame in
-        CMBlockBufferCreateWithMemoryBlock (
-          allocator        : kCFAllocatorDefault,
-          memoryBlock      : usmrp,
-          blockLength      : blockSize,
-          blockAllocator   : kCFAllocatorDefault,
-          customBlockSource: nil,
-          offsetToData     : 0,
-          dataLength       : blockSize,
-          flags            : 0,
-          blockBufferOut   : &blockBuffer
-        )
-      
-    }
-    
+    let bbcresult = CMBlockBufferCreateWithMemoryBlock (
+      allocator        : kCFAllocatorDefault,
+      memoryBlock      : nil,
+      blockLength      : frame.count,
+      blockAllocator   : kCFAllocatorDefault,
+      customBlockSource: nil,
+      offsetToData     : 0,
+      dataLength       : frame.count,
+      flags            : 0,
+      blockBufferOut   : &blockBuffer
+    )
+
     guard let blockBuffer = blockBuffer else {
-      print("failed to create block buffer \(bbcresult)")
+      print("failed to create block buffer CMBlockBufferCreateWithMemoryBlock \(bbcresult)")
       return
     }
     
-
+    /*
+      now, we copy the data into it. this feels nicer than just doing a bunch of
+      nasty pointer line noise but I doubt it is any faster
+    */
+    let appendstatus = frame.withUnsafeBytes { ptr in
+      CMBlockBufferReplaceDataBytes (
+        with                 : ptr.baseAddress!,
+        blockBuffer          : blockBuffer,
+        offsetIntoDestination: 0,
+        dataLength           : frame.count
+      )
+    }
     
+    guard appendstatus == 0 else {
+      print("append failed CMBlockBufferReplaceDataBytes \(appendstatus)")
+      return
+    }
+    
+    
+    /*
+      now we can create the CMSampleBuffer that the decoder needs to see
+    */
     var sampleBuffer : CMSampleBuffer? = nil
     
     let sbcresult = CMSampleBufferCreate (
@@ -103,29 +180,40 @@ public class Decompressor {
     )
     
     guard let buffer = sampleBuffer else {
-      print("decode : no buffer")
+      print("decode : no buffer CMSampleBufferCreate \(sbcresult)")
       return
     }
     
     
-    var flags = VTDecodeInfoFlags(rawValue:0)
+    /*
+      And now, we can actually call the decompression session, which will in turn
+      hit up our callback once it has some actual frames to show.
+      Not sure how much differcne the ._EnableAsynchronousDecompression makes,
+      but it seems sensible not to be waiting around.
+    */
+    var infoFlags   = VTDecodeInfoFlags()
+    let decodeFlags : VTDecodeFrameFlags = [._EnableAsynchronousDecompression]
     
-    let dcstatus = VTDecompressionSessionDecodeFrame (
+    VTDecompressionSessionDecodeFrame (
       session,
       sampleBuffer: buffer,
-      flags       : VTDecodeFrameFlags(rawValue: 0),
+      flags       : decodeFlags,
       frameRefcon : nil,
-      infoFlagsOut: &flags
+      infoFlagsOut: &infoFlags
     )
-    
-    
-    
-    //print("decode status: \(dcstatus)")
-    // OK, this appears to be working but now we need to see the frames, hmm.
-    
+  
   }
   
-  //TODO: there should be an error path through here as well
+  
+  
+  
+  /*
+    Create the decompression session that we will be using. We need a certain amount of data from
+    the stream before we can do this, H264 regularly sends this in the SPS and PPS NALUs
+    so we won't call here until we get them, once we do, format will be set but we'll check anyway
+   
+    Like many of our bits n bobs in here, this somewhat frenzied but also mostly boilerplate
+  */
   func createSession() {
     
     guard let format = self.format else {
@@ -133,8 +221,19 @@ public class Decompressor {
       return
     }
     
+    /*
+      First up we create our callback, standard fare here for the old swift/C pointer interop.
+      the callback is going to give us an unmanaged pointer for context which we provide it with
+      so the first thing to do is unwrap that and get a 'self' reference back then we're just going
+      to bounce straight to our swift callback
+     
+      I would note that in the current configuration, pts (presentation time stamp) is always 0
+      because that's a property of the buffer, and AFAICT h264 doesn't carry these.
+      AFAIK typically that would be part of the container format, and the container I was working
+      from certainly didn't have them. anyhoo...
+    */
     let callback: VTDecompressionOutputCallback = { ctxt, _, status, _, imageBuffer, pts, _ in
-      print(pts == .invalid)
+      
       let mself = Unmanaged<Decompressor>.fromOpaque(ctxt!).takeUnretainedValue()
       
       if let buffer = imageBuffer {
@@ -146,14 +245,31 @@ public class Decompressor {
       
     }
     
-    var callbackRecord = VTDecompressionOutputCallbackRecord(
+    /*
+     We now set up a call back record which basically our context and our callback,
+     never seen it done like this, usually we'd just have two params <shrug>
+    */
+    var callbackRecord = VTDecompressionOutputCallbackRecord (
         decompressionOutputCallback: callback,
         decompressionOutputRefCon  : UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())
     )
     
-    let decoderSpec = [kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder : kCFBooleanTrue]
-    let buffsepc    = [kCVPixelBufferPixelFormatTypeKey : kCVPixelFormatType_32BGRA as CFNumber]
     
+    /*
+      alright, some options, we should really make these external, but these are sensible
+      defaults and I'm leaving them like this until I know better.
+      we will :
+          1) enable hardware acceleration (if we have some)
+          2) use kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange for our pixel format, mainly
+             because it works with the hardware accleration and the preview
+    */
+    let decoderSpec = [kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder : kCFBooleanTrue]
+    let buffsepc    = [kCVPixelBufferPixelFormatTypeKey :  kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange as CFNumber]
+    
+    
+    /*
+      OK, that's it, let's create the sesh and get cracking
+    */
     let status = VTDecompressionSessionCreate (
         allocator              : kCFAllocatorDefault,
         formatDescription      : format,
@@ -162,26 +278,43 @@ public class Decompressor {
         outputCallback         : &callbackRecord,
         decompressionSessionOut: &session
     )
-    print("sesh status : \(status)")
+    
+    guard status == 0 else {
+      print("session creation failed : VTDecompressionSessionCreate \(status)")
+      return
+    }
   }
   
   
   
+  
+  /*
+   Once we have our SPS and PPS NALUs we have enough information to create a format and either
+   create our decompression session or restart with a new one
+  */
   func createVideoFormat ()  {
 
+    // make sure we have both, I know, this was lazy, we need to rethink this
     if sps.isEmpty || pps.isEmpty {
       print("waiting for sps and pps")
       return
     }
     
+    /*
+      hold on to all your butts because we are grabbing us some pointers,
+      much unsafe, very cool, scuse the formatting, I hate it too
+    */
     var format : CMFormatDescription? = nil
     
-    // we probably actually want to return that, TBH
-    let status : OSStatus = sps.withUnsafeBufferPointer { p_sps in pps.withUnsafeBufferPointer { p_ppps in
+    // grab us two buffer pointers to the sps and pps
+    let status : OSStatus = sps.withUnsafeBufferPointer { p_sps  in
+                            pps.withUnsafeBufferPointer { p_ppps in
         
+        // but wait, there's more, now we need an array of the actual addresses
         let params = [p_sps.baseAddress!, p_ppps.baseAddress!]
         let sizes  = [p_sps.count, p_ppps.count]
         
+        // sometimes swift/c interop is smooth, this is not that, is it?
         return CMVideoFormatDescriptionCreateFromH264ParameterSets (
             allocator           : kCFAllocatorDefault,
             parameterSetCount   : 2,
@@ -192,22 +325,44 @@ public class Decompressor {
           )
         }
     }
-    //print("format creation status : \(status)")
+    
+    // check that worked (and beleieve me, it often didn't when I was writing this
     guard let format = format else {
-      print("failed to create format")
+      print("failed to create format CMVideoFormatDescriptionCreateFromH264ParameterSets \(status)")
       return
     }
-
-    print(format)
     
+    // set the format on the instance
     self.format = format
+    
+    /*
+      if a session already exists, check if can accept this video format, H264 is quite chatty
+      with sps and pps, so mostly, this will will be yes. the sender can however change the
+      format so we if it does, we may need to recreate the session with the new format.
+      CMFormatDescription is directly equatable, so we could just check if it's different but
+     
+        https://developer.apple.com/documentation/videotoolbox/vtdecompressionsessioncanacceptformatdescription(_:formatdescription:)
+        "Some video decoders can accommodate minor changes in format without needing to be
+         completely reset in a new session. Use this function to test whether a
+         format change is sufficiently minor.
+        "
+      
+      so we ask.
+     
+      otherwsie, if the session doesn't exist yet, we can go ahead and create it with the
+      format we just recieved
+    */
     
     if let session = self.session {
       if VTDecompressionSessionCanAcceptFormatDescription(session, formatDescription: format) == false {
+        print("recreate session...")
+        comq.async { self.formatChange?(format) }
         createSession()
       }
     }
     else {
+      print("create session...")
+      comq.async { self.formatChange?(format) }
       createSession()
     }
   }
