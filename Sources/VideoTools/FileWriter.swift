@@ -1,21 +1,23 @@
 import Foundation
 import AVFoundation
 
+
+/*
+  wrap around an AVAssetWriter, hook in a AVAssetWriterInput,
+  fling samplebuffers at it, job done really.
+*/
+
 public class FileWriter {
     
     private var assetWriter: AVAssetWriter!
     private var videoInput : AVAssetWriterInput!
     public  var isStarted  = false
 
-    public init(outputURL: URL, width: Int, height: Int) throws {
-        assetWriter = try AVAssetWriter(outputURL: outputURL, fileType: .mov)
-        videoInput  = AVAssetWriterInput(mediaType: .video, outputSettings: nil)
+  
+    public init(outputURL: URL) throws {
+        assetWriter = try AVAssetWriter     (outputURL: outputURL, fileType: .mov)
+        videoInput  =     AVAssetWriterInput(mediaType: .video, outputSettings: nil)
         videoInput.expectsMediaDataInRealTime = true
-
-        guard assetWriter.canAdd(videoInput) else {
-            throw NSError(domain: "VideoWriter", code: -1, userInfo: [NSLocalizedDescriptionKey: "Can't add video input"])
-        }
-
         assetWriter.add(videoInput)
     }
 
