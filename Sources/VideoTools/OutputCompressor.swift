@@ -23,10 +23,14 @@ public class OutputCompressor {
     try? FileManager.default.removeItem(at: url)
     
     self.writer     = try FileWriter(outputURL: url)
-    self.compressor =     Compressor(width: width, height: height)
+    self.compressor =     Compressor(width: width, height: height, realtime: false)
     
-    self.compressor.handler = { [self] buffer in
-      writer.append ( buffer )
+    self.compressor.handler = { [self] result in
+      switch result {
+        case .failure(let fail)   : print (fail)
+        case .success(let buffer) : writer.append ( buffer )
+      }
+      
     }
   }
   
@@ -35,13 +39,13 @@ public class OutputCompressor {
     
     let pts = CMTime ( value: frame, timescale: fps )
     
-    compressor.encode ( pixelBuffer: pixbuff, presentationTimeStamp: pts )
+    compressor.encode ( pixelBuffer: pixbuff, pts: pts )
     frame += 1
   }
   
   // otherwise BYOPTS if you already generated one, e.g for preview
   public func enqueue ( pixbuff: CVPixelBuffer, pts: CMTime ) {
-    compressor.encode ( pixelBuffer: pixbuff, presentationTimeStamp: pts )
+    compressor.encode ( pixelBuffer: pixbuff, pts: pts )
   }
   
   // MARK: pass thru,
