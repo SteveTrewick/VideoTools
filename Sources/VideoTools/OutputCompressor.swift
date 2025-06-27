@@ -2,32 +2,51 @@
 import Foundation
 import CoreMedia
 
-// TODO: untangle the writer and the compressor
-
-
-//TODO: this needs some params innit? FPS for one
+/*
+  Wraps a compressor and a file writer to deliver compressed output,
+  needs some work
+*/
 
 public class OutputCompressor {
   
   let compressor : Compressor
   let writer     : FileWriter
+  let fps        : Int32
+  var frame      : Int64 = 0
   
-
-  var frame : Int64 = 0
   
-  public init (url: URL, width: Int, height: Int) throws {
+  public init (url: URL, width: Int32, height: Int32, fps: Int32) throws {
     
+    self.fps = fps
+    
+    // TODO: this is kinda ugly, TBH, probably wants to be handled outside
     try? FileManager.default.removeItem(at: url)
     
-    writer     = try FileWriter(outputURL: url, width: width, height: height)
-    compressor = Compressor(width: Int32(width), height: Int32(height))
+    self.writer     = try FileWriter(outputURL: url)
+    self.compressor =     Compressor(width: width, height: height)
     
-    compressor.handler = { [self] buffer in
+    self.compressor.handler = { [self] buffer in
       writer.append ( buffer )
     }
   }
   
+  // If you don't know or care what the PTS is, use this
+  public func enqueue ( pixbuff: CVPixelBuffer ) {
+    
+    let pts = CMTime ( value: frame, timescale: fps )
+    
+    compressor.encode ( pixelBuffer: pixbuff, presentationTimeStamp: pts )
+    frame += 1
+  }
+  
+  // otherwise BYOPTS if you already generated one, e.g for preview
+  public func enqueue ( pixbuff: CVPixelBuffer, pts: CMTime ) {
+    compressor.encode ( pixelBuffer: pixbuff, presentationTimeStamp: pts )
+  }
+  
   // MARK: pass thru,
+  
+  public var isReady : Bool { writer.isStarted }
   
   public func start() {
     writer.startWriting(at: .zero)
@@ -38,12 +57,9 @@ public class OutputCompressor {
     writer.finish(completion: completion)
   }
   
-  public var isReady : Bool { writer.isStarted }
   
-  public func enqueue ( pixbuff: CVPixelBuffer ) {
-    let pts = CMTime ( value: frame, timescale: 30 )
-    compressor.encode ( pixelBuffer: pixbuff, presentationTimeStamp: pts )
-    frame += 1
-  }
+  
+  
+
   
 }
