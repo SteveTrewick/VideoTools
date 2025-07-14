@@ -76,7 +76,7 @@ public class Compressor {
     /*
       do the thing, really.
     */
-    public func encode ( pixelBuffer: CVPixelBuffer, pts: CMTime) {
+    public func encode ( pixelBuffer: CVPixelBuffer, pts: CMTime ) {
         
         var flags: VTEncodeInfoFlags = []
         
