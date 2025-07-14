@@ -12,9 +12,13 @@ import VideoToolbox
  
  H264 streams are made up of things called NALU, Network Abstraction Layer Units,
  there are, like, 30 some of these and you can see we are handling precisely 4,
- so, yeah
+ so, yeah.
  
- anyway the importamt ones are SPS and PPS which contain video format paramaters and
+ you may notice that none of them are for audio. my stream didn't have any,
+ and emcoded that as a seperate AAC stream (see AACStreamTools) so I have
+ no idea.
+ 
+ anyway the important ones are SPS and PPS which contain video format paramaters and
  1 and 5 have, lets just say various bits of the actual video, depending, the important
  bit is that we can actually send them to a decoder. for decoding.
  
