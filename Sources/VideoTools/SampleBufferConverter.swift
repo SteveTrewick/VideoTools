@@ -21,7 +21,7 @@ public class SampleBufferConvertor {
 
   /*
     so previously I tried to run a clock in here, but it gets... messy and so bring your own
-    presentation time, and don;t even get me started on CMTime, I mean, srsly, WTF?
+    presentation time, and don't even get me started on CMTime, I mean, srsly, WTF?
   */
   
   public func make(from pixelBuffer: CVPixelBuffer, presentationTime: CMTime) -> CMSampleBuffer? {
