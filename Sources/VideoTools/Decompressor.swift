@@ -20,8 +20,8 @@ import VideoToolbox
  
  H264 is complicated and I want to stay away from as much of it as possible
  
- anyhoo, we fling frames in here, it fihures out the format, creates a hardware
- acclerated VTDecompression session and spits out frames and notifications of
+ anyhoo, we fling frames in here, it figures out the format, creates a hardware
+ acclerated (probably) VTDecompression session and spits out frames and notifications of
  any changes to the video format
  
 */
