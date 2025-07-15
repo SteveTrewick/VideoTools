@@ -9,56 +9,89 @@ import CoreMedia
 
 public class OutputCompressor {
   
+  public enum Error : Swift.Error {
+    case createFileNotCalled
+    case compressorError ( OSStatus )
+  }
+  
   let compressor : Compressor
-  let writer     : FileWriter
+  var writer     : FileWriter?
   let fps        : Int32
   var frame      : Int64 = 0
   
+  var error: Error? = nil
   
-  public init (url: URL, width: Int32, height: Int32, fps: Int32) throws {
+  let errq = DispatchQueue(label: "VideoTools.OuputCompressor.errorQ")
+  
+  public init ( width: Int32, height: Int32, fps: Int32 ) {
     
-    self.fps = fps
+    func repackage( _ error: Compressor.Error ) -> Error {
+      switch error {
+        case .compressor ( let status ): return .compressorError ( status )
+      }
+    }
     
-    // TODO: this is kinda ugly, TBH, probably wants to be handled outside
-    try? FileManager.default.removeItem(at: url)
-    
-    self.writer     = try FileWriter(outputURL: url)
-    self.compressor =     Compressor(width: width, height: height, realtime: false)
+    self.fps        = fps
+    self.compressor = Compressor ( width: width, height: height, realtime: false )
     
     self.compressor.handler = { [self] result in
       switch result {
-        case .failure(let fail)   : print (fail)
-        case .success(let buffer) : writer.append ( buffer )
+        case .failure ( let error ) : errq.async { self.error = repackage ( error ) }
+        case .success ( let buffer) : writer?.append ( buffer )
       }
-      
     }
+    
   }
   
+  public func createFile ( url: URL, overwrite: Bool = false ) throws {
+    
+    if overwrite {
+      try FileManager.default.removeItem ( at: url )
+    }
+    self.writer = try FileWriter ( outputURL: url )
+  }
+  
+  
   // If you don't know or care what the PTS is, use this
-  public func enqueue ( pixbuff: CVPixelBuffer ) {
+ 
+  public func enqueue ( pixbuff: CVPixelBuffer ) throws {
     
     let pts = CMTime ( value: frame, timescale: fps )
     
-    compressor.encode ( pixelBuffer: pixbuff, pts: pts )
+    try enqueue ( pixbuff: pixbuff, pts: pts )
+    
     frame += 1
   }
   
+  
   // otherwise BYOPTS if you already generated one, e.g for preview
-  public func enqueue ( pixbuff: CVPixelBuffer, pts: CMTime ) {
+  
+  public func enqueue ( pixbuff: CVPixelBuffer, pts: CMTime ) throws {
+    
     compressor.encode ( pixelBuffer: pixbuff, pts: pts )
+    
+    try errq.sync {
+      if let error = self.error { throw error }
+    }
   }
+  
+  
   
   // MARK: pass thru,
   
-  public var isReady : Bool { writer.isStarted }
+  public var isReady : Bool { writer?.isStarted ?? false }
   
-  public func start() {
-    writer.startWriting(at: .zero)
+  
+  public func start() throws {
+    
+    if let writer = writer { writer.startWriting(at: .zero)  }
+    else                   { throw Error.createFileNotCalled }
   }
+  
   
   public func finish( _ completion: @escaping () -> Void ) {
     compressor.finish()
-    writer.finish(completion: completion)
+    writer?.finish(completion: completion)
   }
   
   
