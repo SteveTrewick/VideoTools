@@ -14,28 +14,28 @@ public class FileWriter {
     public  var isStarted  = false
 
   
-    public init(outputURL: URL) throws {
-        assetWriter = try AVAssetWriter     (outputURL: outputURL, fileType: .mov)
-        videoInput  =     AVAssetWriterInput(mediaType: .video, outputSettings: nil)
+    public init ( outputURL: URL ) throws {
+        assetWriter = try AVAssetWriter      ( outputURL: outputURL, fileType: .mov   )
+        videoInput  =     AVAssetWriterInput ( mediaType: .video, outputSettings: nil )
         videoInput.expectsMediaDataInRealTime = false
-        assetWriter.add(videoInput)
+        assetWriter.add ( videoInput )
     }
 
   
-    public func startWriting(at time: CMTime) {
+    public func startWriting ( at time: CMTime ) {
         assetWriter.startWriting()
-        assetWriter.startSession(atSourceTime: time)
+        assetWriter.startSession ( atSourceTime: time )
         isStarted = true
     }
 
   
-    public func append(_ sampleBuffer: CMSampleBuffer) {
+    public func append ( _ sampleBuffer: CMSampleBuffer ) {
         guard videoInput.isReadyForMoreMediaData else { return }
-        videoInput.append(sampleBuffer)
+        videoInput.append ( sampleBuffer )
     }
 
   
-    public func finish(completion: @escaping () -> Void) {
+    public func finish ( completion: @escaping () -> Void ) {
         videoInput.markAsFinished()
         assetWriter.finishWriting {
             completion()
