@@ -23,21 +23,23 @@ public class Compressor {
     private var session: VTCompressionSession!
     public  var handler: ((Result<CMSampleBuffer,Error>) -> Void)? = nil
   
-    var width    : size_t
-    var height   : size_t
-    let realtime : Bool
-    
-    public init ( width: Int32, height: Int32, realtime: Bool ) {
+    var width     : size_t
+    var height    : size_t
+    let realtime  : Bool
+    let seshprops : [CFString : CFTypeRef]
+  
+    public init ( width: Int32, height: Int32, realtime: Bool, seshprops: [CFString : CFTypeRef] = [:] ) {
         
-        self.width    = size_t ( width  )
-        self.height   = size_t ( height )
-        self.realtime = realtime
+        self.width     = size_t ( width  )
+        self.height    = size_t ( height )
+        self.realtime  = realtime
+        self.seshprops = seshprops
       
-        createSession ( height: height, width: width, realtime: realtime )
+        createSession ( height: height, width: width, realtime: realtime, seshprops: seshprops )
      
     }
 
-    func createSession ( height: Int32, width : Int32, realtime: Bool ) {
+    func createSession ( height: Int32, width : Int32, realtime: Bool, seshprops: [CFString : CFTypeRef] ) {
       /*
         your regular old C pointer callback dance
       */
@@ -54,7 +56,7 @@ public class Compressor {
       }
 
       // set up the sesh
-      VTCompressionSessionCreate(
+      VTCompressionSessionCreate (
           allocator              : kCFAllocatorDefault,
           width                  : width,
           height                 : height,
@@ -84,6 +86,12 @@ public class Compressor {
       // and it seems to be the one most people use in examples.
       VTSessionSetProperty(session, key: kVTCompressionPropertyKey_ProfileLevel, value: kVTProfileLevel_H264_Main_AutoLevel)
       
+      
+      // if we want to override these or add extra, we can use the passed in dict
+      for (key,value) in seshprops {
+        VTSessionSetProperty ( session, key: key, value: value )
+      }
+      
       VTCompressionSessionPrepareToEncodeFrames(session)
     }
   
@@ -99,7 +107,7 @@ public class Compressor {
       
         if (height != self.height) || (width != self.width) {
           finish()
-          createSession ( height: Int32(height), width: Int32(width), realtime: self.realtime )
+          createSession ( height: Int32(height), width: Int32(width), realtime: self.realtime, seshprops: self.seshprops )
           self.height = height
           self.width  = width
           print("created compressor session")
