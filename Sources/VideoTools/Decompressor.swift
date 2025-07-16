@@ -74,7 +74,7 @@ public class Decompressor {
     
     // read the NALU header type
     let nalu = data[data.startIndex + 4] & 0x1F
-    
+
     switch nalu {
       
       // pictures, decode 'em
