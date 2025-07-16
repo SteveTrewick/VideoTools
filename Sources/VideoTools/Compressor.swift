@@ -102,7 +102,7 @@ public class Compressor {
           createSession ( height: Int32(height), width: Int32(width), realtime: self.realtime )
           self.height = height
           self.width  = width
-          print("recreated compressor session")
+          print("created compressor session")
         }
       
         var flags: VTEncodeInfoFlags = []
