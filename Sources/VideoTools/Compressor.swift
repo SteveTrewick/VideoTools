@@ -111,7 +111,7 @@ public class Compressor {
             session,
             imageBuffer          : pixelBuffer,
             presentationTimeStamp: pts,
-            duration             : .invalid,
+            duration             : CMTime(value: 1, timescale: pts.timescale),
             frameProperties      : nil,
             sourceFrameRefcon    : nil,
             infoFlagsOut         : &flags
