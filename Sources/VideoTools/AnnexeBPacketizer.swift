@@ -33,12 +33,9 @@ import CoreMedia
 
 
 public struct AnnexeBPacketizer {
-  
-  
 
-  public init() { }
+  public init() { } // FTLOG just synthesize these like structs. PLS!
 
-  
   // split the data up in to individual NALUs/packets
   // and also remove the AVVC length headers
   
@@ -75,7 +72,7 @@ public struct AnnexeBPacketizer {
         lengthAtOffsetOut: nil,
         totalLengthOut   : &length,
         dataPointerOut   : &dataPointer
-      )
+    )
     
     guard let bytes = dataPointer, status == noErr else { return nil }
     
@@ -99,13 +96,17 @@ public struct AnnexeBPacketizer {
       
       // if this is a keyframe (nalu packet code == 5)
       if packet [ packet.startIndex ] & 0x1f == 5 {
-        // extract the parameter sets
+        
+        // extract the SPS and PPS parameter sets
         if let formatDesc = buffer.formatDescription {
           formatDesc.parameterSets.forEach { param in  // luckily typealias CMFormatDescription.ParameterSetCollection.Element == Data
             anxbs += [start + param]
           }
         }
-        // now, apple is also giving us a type 6 NALU param set with our SPS and PPS, IDK what that is
+        // NB that in the keyframe buffers we also get a NALU type 6, which is a weird SEI
+        // message packet but it ony contains a UUID which is not much use to anyone.
+        // Most decodres will (allegedly) just ignore it so eh, we'll leave it in.
+        // just in case.
       }
       anxbs += [start + packet]
     }
@@ -114,4 +115,3 @@ public struct AnnexeBPacketizer {
     
   }
 }
-
