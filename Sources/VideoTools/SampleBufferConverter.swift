@@ -24,44 +24,46 @@ public class SampleBufferConvertor {
     presentation time, and don't even get me started on CMTime, I mean, srsly, WTF?
   */
   
-  public func make(from pixelBuffer: CVPixelBuffer, presentationTime: CMTime) -> CMSampleBuffer? {
+  public func make ( from pixbuff: CVPixelBuffer, pts: CMTime ) -> CMSampleBuffer? {
     
-    var formatDesc: CMVideoFormatDescription?
+    var status : OSStatus = noErr
+    
+    var format: CMVideoFormatDescription?
       
-    let fstatus = CMVideoFormatDescriptionCreateForImageBuffer (
+    status = CMVideoFormatDescriptionCreateForImageBuffer (
       allocator           : kCFAllocatorDefault,
-      imageBuffer         : pixelBuffer,
-      formatDescriptionOut: &formatDesc
+      imageBuffer         : pixbuff,
+      formatDescriptionOut: &format
     )
 
-    guard fstatus == noErr, let formatDescription = formatDesc else {
-      print("Failed to create format description: \(fstatus)")
+    guard status == noErr, let format = format else {
+      print("Failed to create format description: \(status)")
       return nil
     }
 
-    var timing = CMSampleTimingInfo(
-        duration             : .invalid,
-        presentationTimeStamp: presentationTime,
+    var timing = CMSampleTimingInfo (
+        duration             : CMTime ( value: 1, timescale: pts.timescale ),
+        presentationTimeStamp: pts,
         decodeTimeStamp      : .invalid
     )
 
     
-    var sampleBuffer: CMSampleBuffer?
+    var sampbuff: CMSampleBuffer?
     
-    let bstatus = CMSampleBufferCreateReadyWithImageBuffer (
+    status = CMSampleBufferCreateReadyWithImageBuffer (
       allocator        : kCFAllocatorDefault,
-      imageBuffer      : pixelBuffer,
-      formatDescription: formatDescription,
+      imageBuffer      : pixbuff,
+      formatDescription: format,
       sampleTiming     : &timing,
-      sampleBufferOut  : &sampleBuffer
+      sampleBufferOut  : &sampbuff
     )
 
-    guard bstatus == noErr else {
-      print("Failed to create sample buffer: \(bstatus)")
+    guard status == noErr else {
+      print("Failed to create sample buffer: \(status)")
       return nil
     }
 
-    return sampleBuffer
+    return sampbuff
   }
 
   
