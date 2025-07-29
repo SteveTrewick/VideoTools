@@ -91,7 +91,7 @@ public class OutputCompressor {
   
   public func finish( _ completion: @escaping () -> Void ) {
     compressor.finish()
-    writer?.finish(completion: completion)
+    writer?.finish ( completion: completion) 
   }
   
   
