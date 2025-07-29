@@ -58,7 +58,7 @@ public class Decompressor {
   public var format : CMFormatDescription? = nil
   
   // callback for format changes
-  public var formatChange : ((CMFormatDescription) -> Void)? = nil
+  public var formatChangeHandler : ((CMFormatDescription) -> Void)? = nil
   
   // callback for each frame receieved, or an error frm the decompression sesh
   public var frameHandler : ((Result<CVImageBuffer, Error>) -> Void)? = nil
@@ -360,13 +360,13 @@ public class Decompressor {
     if let session = self.session {
       if VTDecompressionSessionCanAcceptFormatDescription(session, formatDescription: format) == false {
         print("recreate session...")
-        comq.async { self.formatChange?(format) }
+        comq.async { self.formatChangeHandler?(format) }
         createSession()
       }
     }
     else {
       print("create session...")
-      comq.async { self.formatChange?(format) }
+      comq.async { self.formatChangeHandler?(format) }
       createSession()
     }
   }
