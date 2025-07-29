@@ -38,8 +38,12 @@ public class Decompressor {
     and b) mean the code is wrong, so we'll jusr scream into the void of the console
     if we meet them, really should replace with logging.
   */
-  public enum Error : Swift.Error {
-    case decompress(OSStatus) // more please
+  
+  
+  public enum Result {
+    case error  ( OSStatus )
+    case format ( CMFormatDescription )
+    case frame  ( CVPixelBuffer )
   }
   
   // as will become clear later, we need these params to create formats
@@ -49,22 +53,17 @@ public class Decompressor {
   // the decompression that we will use, created later, because we need the above
   var session : VTDecompressionSession? = nil
   
-  // when we call the format change handler, we don;t want to hang
-  // around because we have frames to decode dammit, and we're in a hurry.
-  let comq    = DispatchQueue(label: "VideoTools.Decompressor.comQ")
+  // vidoe format from stream
+  var format : CMFormatDescription? = nil
   
-  // we will expose the current format, though it is probably better to get it from the
-  // format change callback
-  public var format : CMFormatDescription? = nil
   
-  // callback for format changes
-  public var formatChangeHandler : ((CMFormatDescription) -> Void)? = nil
+  // the output handler callback
+  public var handler : ( (Decompressor.Result) -> Void )? = nil
   
-  // callback for each frame receieved, or an error frm the decompression sesh
-  public var frameHandler : ((Result<CVImageBuffer, Error>) -> Void)? = nil
   
   
   public init() {} // sigh, just synthesize these, eh?
+  
   
   
   /*
@@ -241,10 +240,10 @@ public class Decompressor {
       let mself = Unmanaged<Decompressor>.fromOpaque(ctxt!).takeUnretainedValue()
       
       if let buffer = imageBuffer {
-        mself.frameHandler?(.success(buffer))
+        mself.handler? ( .frame(buffer) )
       }
       else {
-        mself.frameHandler?(.failure(.decompress(status)))
+        mself.handler? ( .error(status) )
       }
       
     }
@@ -360,13 +359,13 @@ public class Decompressor {
     if let session = self.session {
       if VTDecompressionSessionCanAcceptFormatDescription(session, formatDescription: format) == false {
         print("recreate session...")
-        comq.async { self.formatChangeHandler?(format) }
+        self.handler? ( .format(format) )
         createSession()
       }
     }
     else {
       print("create session...")
-      comq.async { self.formatChangeHandler?(format) }
+      self.handler? ( .format(format) )
       createSession()
     }
   }
