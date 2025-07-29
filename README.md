@@ -1,5 +1,4 @@
 # VideoTools
 
-Random collection of swift tools for working with video, compression, decompression, writing, etc.
-WIP. Come back later
+VideoTools is an amateurish collection of Swift classes for compressing, writing and decompressing H264 video.
 
