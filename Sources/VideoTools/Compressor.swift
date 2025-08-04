@@ -100,7 +100,7 @@ public class Compressor {
     /*
       do the thing, really.
     */
-    public func encode ( pixelBuffer: CVPixelBuffer, pts: CMTime ) {
+    public func compress ( _ pixelBuffer: CVPixelBuffer, pts: CMTime ) {
         
         let height = CVPixelBufferGetHeight(pixelBuffer)
         let width  = CVPixelBufferGetWidth (pixelBuffer)
