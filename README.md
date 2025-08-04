@@ -3,7 +3,7 @@
 VideoTools is an amateurish experimental collection of Swift classes for compressing, 
 and decompressing H264 video.
 
-##Decompressor
+## Decompressor
 
 Decompressor decompresses (duh) an Annex B H264 byte stream, if you don't know what this is, 
 you are probably in the wrong place. I know I was! Never fear! This is a common H264 network stream format 
@@ -55,7 +55,7 @@ it changes (e.g. the resolution, frame rate or orientation, etc change).
 Or an error. There are lots of these.
 
 
-##SampleBufferConverter
+## SampleBufferConverter
 
 Now that we have our have our decompressed video frames in `CVPixelBuffer`s, we would,
 probably, like to display them somewhere. It is possible that whatever we want to display
@@ -79,7 +79,7 @@ an exercise for the reader because I have grown to loathe `CMTime`
 If you are using this library and it is not working, like all you see is blank output, I guarantee 
 you your problem is not having correct `CMTime`
 
-##CMTime - Briefly
+## CMTime - Briefly
 CMTime docs are [here](https://developer.apple.com/documentation/coremedia/cmtime) and I'm not going
 to do a big write up because I'm not at all certain that I'm getting this right but essentially if you
 do `CMTimeMake ( value: frame, timescale: FPS )` where `frame` is a monotonically increasing count
@@ -87,7 +87,7 @@ and `FPS` is, well, your FPS it will probably work. There's a lot of fannying ab
 in the wild, so go read up on it.
 
 
-##Compressor
+## Compressor
 
 Doesn't quite do the opposite. Compressor takes a stream of `CVPixelBuffer` and 
 compresses them, but by default, this will not be an Annex B stream but an AVCC 
