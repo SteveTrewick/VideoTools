@@ -1,6 +1,6 @@
 # VideoTools
 
-VideoTools is an amateurish exerimental collection of Swift classes for compressing, 
+VideoTools is an amateurish experimental collection of Swift classes for compressing, 
 and decompressing H264 video.
 
 ##Decompressor
@@ -15,7 +15,7 @@ and it more or less looks like this :
 
 Usually (lol) you will get packets wrapped in some kind of header that indicates length, etc. 
 You will need to process this and extract the packet before feeding it to the decompressor.
-Additionally, if you have multiple packets, you will need to extract them seperately, the 
+Additionally, if you have multiple packets, you will need to extract them separately, the 
 decompressor expects single NALU packets. You should be able to use the start code 
 (either 0x000001 or 0x00000001) to split them up
 
@@ -80,7 +80,7 @@ If you are using this library and it is not working, like all you see is blank o
 you your problem is not having correct `CMTime`
 
 ##CMTime - Briefly
-CMTime docs are [here](https://developer.apple.com/documentation/coremedia/cmtime) and I'm npt going
+CMTime docs are [here](https://developer.apple.com/documentation/coremedia/cmtime) and I'm not going
 to do a big write up because I'm not at all certain that I'm getting this right but essentially if you
 do `CMTimeMake ( value: frame, timescale: FPS )` where `frame` is a monotonically increasing count
 and `FPS` is, well, your FPS it will probably work. There's a lot of fannying about with multiples
@@ -118,7 +118,7 @@ As you can see me must provide the compressor with a resolution, so if your
 input format changes, you will need to kill the compression and build a new one.
 
 The `realtime` parameter determines whether the compressor is required to operate 
-in real time. Highly reccomend that if yiu are writing to a file that you set this 
+in real time. Highly recommend that if you are writing to a file that you set this 
 false as otherwise the compressor will rush and do things like drop frames if it 
 can't encode them at the FPS.
 
@@ -167,10 +167,10 @@ in some kind of header frame with (e.g.) length and other deets. How you do that
 
 ## OutputCompressor
 
-Not really reccomended but if you just need to quickly write to a file ***and you know that youre resolution, FGPS, etc will not change***,
+Not really recommended but if you just need to quickly write to a file ***and you know that your resolution, FGPS, etc will not change***,
 then `OutputCompressor` will wrap up a `Compressor` and a `AVAssetWriter` and get you going.
 
-I highly reccomend that you write a custom outout chain, but this will get you going.
+I highly reccomend that you write a custom output chain, but this will get you going.
 
 
 ```swift
