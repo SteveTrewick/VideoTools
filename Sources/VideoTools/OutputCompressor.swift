@@ -54,11 +54,11 @@ public class OutputCompressor {
   
   // If you don't know or care what the PTS is, use this
  
-  public func enqueue ( pixbuff: CVPixelBuffer ) throws {
+  public func enqueue ( _ pixbuff: CVPixelBuffer ) throws {
     
     let pts = CMTime ( value: frame, timescale: fps )
     
-    try enqueue ( pixbuff: pixbuff, pts: pts )
+    try enqueue ( pixbuff, pts: pts )
     
     frame += 1
   }
@@ -66,9 +66,9 @@ public class OutputCompressor {
   
   // otherwise BYOPTS if you already generated one, e.g for preview
   
-  public func enqueue ( pixbuff: CVPixelBuffer, pts: CMTime ) throws {
+  public func enqueue ( _ pixbuff: CVPixelBuffer, pts: CMTime ) throws {
     
-    compressor.encode ( pixelBuffer: pixbuff, pts: pts )
+    compressor.compress ( pixbuff, pts: pts )
     
     try errq.sync {
       if let error = self.error { throw error }
@@ -91,7 +91,7 @@ public class OutputCompressor {
   
   public func finish( _ completion: @escaping () -> Void ) {
     compressor.finish()
-    writer?.finish ( completion: completion) 
+    writer?.finish ( completion: completion)
   }
   
   
