@@ -6,6 +6,8 @@ import VideoToolbox
  OK, well, this is a H264 stream decoder, never thought I'd need on of those,
  but hey, you live, you learn.
  
+ It will decode/decompress (some?) Annex B encoded byte streams.
+ 
  When I was originally writing this I had a bunch of docs open, but I've lost the
  links, anyhoo, this quite likely will not work on many and various streams, as we'll
  see
@@ -25,8 +27,10 @@ import VideoToolbox
  H264 is complicated and I want to stay away from as much of it as possible
  
  anyhoo, we fling frames in here, it figures out the format, creates a hardware
- acclerated (probably) VTDecompression session and spits out frames and notifications of
+ accellerated (probably) VTDecompression session and spits out frames and notifications of
  any changes to the video format
+ 
+
  
 */
 
@@ -39,11 +43,20 @@ public class Decompressor {
     if we meet them, really should replace with logging.
   */
   
+  public enum Error {
+    case nostart
+    case decodeBlockBufferCreate  (OSStatus)
+    case decodeBlockBufferReplace (OSStatus)
+    case decodeSampleBufferCreate (OSStatus)
+    case decodeSession            (OSStatus)
+    case sessionCreate            (OSStatus)
+    case formatCreate             (OSStatus)
+  }
   
   public enum Result {
-    case error  ( OSStatus )
-    case format ( CMFormatDescription )
-    case frame  ( CVPixelBuffer )
+    case error   ( Decompressor.Error  )
+    case format  ( CMFormatDescription )
+    case frame   ( CVPixelBuffer )
   }
   
   // as will become clear later, we need these params to create formats
@@ -66,13 +79,34 @@ public class Decompressor {
   
   
   
+  
+  // annex b start codes
+  let start3 = Data([0x00, 0x00, 0x01      ])
+  let start4 = Data([0x00, 0x00, 0x00, 0x01])
+  
   /*
     where our frames come in
   */
   public func packet (_ data: Data ) {
     
+    
+    /*
+      we assume, because that never goes wrong, that our packets have a single NALU
+      prefixed with a start code of either 3 or 4 bytes, if this is not the case
+      you are going to need to do some preprocessing
+    */
+    
+    func prefix ( _ data: Data ) -> Int? {
+      if data.prefix(3) ==  start3 { return 3 }
+      if data.prefix(4) ==  start4 { return 4 }
+      return nil
+    }
+    
+    guard let offset = prefix( data ) else { handler? ( .error(.nostart) ); return }
+    
+    
     // read the NALU header type
-    let nalu = data[data.startIndex + 4] & 0x1F
+    let nalu = data[data.startIndex + offset] & 0x1F
 
     switch nalu {
       
@@ -140,6 +174,7 @@ public class Decompressor {
 
     guard let blockBuffer = blockBuffer else {
       print("failed to create block buffer CMBlockBufferCreateWithMemoryBlock \(bbcresult)")
+      handler? ( .error(.decodeBlockBufferCreate(bbcresult)) )
       return
     }
     
@@ -158,6 +193,7 @@ public class Decompressor {
     
     guard appendstatus == 0 else {
       print("append failed CMBlockBufferReplaceDataBytes \(appendstatus)")
+      handler? ( .error (.decodeBlockBufferReplace( appendstatus ) ) )
       return
     }
     
@@ -184,6 +220,7 @@ public class Decompressor {
     
     guard let buffer = sampleBuffer else {
       print("decode : no buffer CMSampleBufferCreate \(sbcresult)")
+      handler? ( .error ( .decodeSampleBufferCreate ( sbcresult ) ) )
       return
     }
     
@@ -243,7 +280,7 @@ public class Decompressor {
         mself.handler? ( .frame(buffer) )
       }
       else {
-        mself.handler? ( .error(status) )
+        mself.handler? ( .error ( .decodeSession ( status ) ) )
       }
       
     }
@@ -284,6 +321,7 @@ public class Decompressor {
     
     guard status == 0 else {
       print("session creation failed : VTDecompressionSessionCreate \(status)")
+      handler? ( .error ( .sessionCreate ( status ) ) )
       return
     }
   }
@@ -332,6 +370,7 @@ public class Decompressor {
     // check that worked (and beleieve me, it often didn't when I was writing this
     guard let format = format else {
       print("failed to create format CMVideoFormatDescriptionCreateFromH264ParameterSets \(status)")
+      handler? ( .error ( .formatCreate ( status ) ) )
       return
     }
     
