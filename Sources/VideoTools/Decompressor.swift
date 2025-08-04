@@ -87,7 +87,7 @@ public class Decompressor {
   /*
     where our frames come in
   */
-  public func packet (_ data: Data ) {
+  public func process (_ data: Data ) {
     
     
     /*
